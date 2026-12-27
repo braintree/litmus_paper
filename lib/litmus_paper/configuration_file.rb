@@ -81,8 +81,8 @@ module LitmusPaper
             Metric::Script.new(command, weight, check_config)
           when :haproxy_backends_health
             weight = check_config.delete(:weight)
-            domain_socket = dep_config.delete(:domain_socket)
-            cluster = dep_config.delete(:cluster)
+            domain_socket = check_config.delete(:domain_socket)
+            cluster = check_config.delete(:cluster)
             Metric::HaproxyBackendsHealth.new(weight, domain_socket, cluster, check_config)
           when :tcp_socket_utilization
             weight = check_config.delete(:weight)
@@ -113,10 +113,10 @@ module LitmusPaper
           when :http
             uri = dep_config.delete(:uri)
             Dependency::HTTP.new(uri, dep_config)
-          when "script"
+          when :script
             command = dep_config.delete(:command)
-            Dependency::Script.new(command, options)
-          when "tcp"
+            Dependency::Script.new(command, dep_config)
+          when :tcp
             ip = dep_config.delete(:ip)
             port = dep_config.delete(:port)
             Dependency::TCP.new(ip, port, dep_config)

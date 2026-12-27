@@ -63,6 +63,53 @@ describe LitmusPaper::ConfigurationFile do
     end
   end
 
+  describe "yaml checks and dependencies" do
+    def service_from_yaml(yaml)
+      Tempfile.create(['litmus', '.yaml']) do |file|
+        file.write(yaml)
+        file.flush
+        LitmusPaper::ConfigurationFile.new(file.path).evaluate.services['test']
+      end
+    end
+
+    it "configures a haproxy_backends_health check" do
+      service = service_from_yaml(<<-YAML)
+services:
+  test:
+    checks:
+      - type: haproxy_backends_health
+        weight: 100
+        domain_socket: /tmp/haproxy.sock
+        cluster: my_cluster
+      YAML
+
+      check = service.instance_variable_get(:@checks).first
+      check.should be_a(LitmusPaper::Metric::HaproxyBackendsHealth)
+      check.instance_variable_get(:@domain_socket).should == '/tmp/haproxy.sock'
+      check.instance_variable_get(:@cluster).should == 'my_cluster'
+    end
+
+    it "configures script and tcp dependencies" do
+      service = service_from_yaml(<<-YAML)
+services:
+  test:
+    dependencies:
+      - type: script
+        command: /bin/true
+        timeout: 3
+      - type: tcp
+        ip: 127.0.0.1
+        port: 3333
+      YAML
+
+      script, tcp = service.instance_variable_get(:@dependencies)
+      script.should be_a(LitmusPaper::Dependency::Script)
+      script.should be_available
+      tcp.should be_a(LitmusPaper::Dependency::TCP)
+      tcp.instance_variable_get(:@port).should == 3333
+    end
+  end
+
   describe "include_files" do
     it "configures a dir glob of services" do
       config_file = LitmusPaper::ConfigurationFile.new(TEST_D_CONFIG)
